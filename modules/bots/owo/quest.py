@@ -80,10 +80,12 @@ class Quest:
     @staticmethod
     def _extract_quests(client, message):
         quests = []
+        has_task_text = False
         for child in Component.descendants(message):
             content = Component.text(child)
             if not content:
                 continue
+            has_task_text = has_task_text or '\n> ' in content
             for quest in re.findall(r'\n> (.*?)\n>', content):
                 quest_text = quest.strip()
                 if not quest_text:
@@ -96,7 +98,7 @@ class Quest:
                     client.logger.warning(f'Unknown quest: {quest_text}')
                     continue
                 quests.append(quest_text)
-        return list(dict.fromkeys(quests))
+        return has_task_text, list(dict.fromkeys(quests))
 
     @staticmethod
     async def do_quest(client):
@@ -128,9 +130,13 @@ class Quest:
                 await asyncio.sleep(2)
                 message = await channel.fetch_message(message.id)
 
-            quests = Quest._extract_quests(client, message)
+            has_task_text, quests = Quest._extract_quests(client, message)
             client.quest_fetched = True
             if not quests:
+                if has_task_text:
+                    client.cooldown_quest = time.time() + 300
+                    client.logger.warning('Quest details were found but could not be used; retrying in 5 minutes')
+                    return
                 wait = Daily.reset_time(client.cooldown_reset)
                 client.cooldown_quest = wait + time.time()
                 client.logger.info(f'All quests done (next in {datetime.timedelta(seconds=wait)})')

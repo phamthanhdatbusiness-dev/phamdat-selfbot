@@ -13,7 +13,7 @@ class Channel:
 
     @staticmethod
     async def init_channel(client):
-        channels = client.config['channels_id']
+        channels = client.config['channel']['ids']
         if not channels:
             client.logger.error('No channels configured')
             return
@@ -47,7 +47,7 @@ class Channel:
     async def change_channel(client):
         if not client.can_run():
             return
-        channels = client.config['channels_id']
+        channels = client.config['channel']['ids']
         if len(channels) <= 1:
             return
 
@@ -65,20 +65,6 @@ class Channel:
             client.logger.error(f'Channel {client.current_channel_id} not found')
 
     @staticmethod
-    async def change_when_mentioned(client, message):
-        if not client.can_run():
-            return
-        if message.author.bot:
-            return
-        if message.channel.id != client.current_channel_id:
-            return
-        if not message.mentions:
-            return
-
-        if any(m.id == client.user.id for m in message.mentions):
-            client.logger.info('Mentioned, changing channel')
-            await Channel.change_channel(client)
-
     @staticmethod
     async def accept_challenge(client, message):
         if not client.can_run():
@@ -102,6 +88,3 @@ class Channel:
         except Exception:
             client.logger.exception('Failed to accept challenge')
 
-        if client.config['changing_channel']['when_challenge']:
-            client.logger.info('Challenged, changing channel')
-            await Channel.change_channel(client)

@@ -4,14 +4,15 @@ import threading
 from modules.utils.logger import get_logger
 from modules.utils import topgg
 from modules.bots.owo import runtime as owo
+from modules.bots.pokemeow import runtime as pokemeow
+from modules.bots.karuta import runtime as karuta
 from modules.extensions.quest import runtime as quest
 from modules.extensions.topgg import runtime as topgg_runtime
-from modules.extensions.command import runtime as command_runtime
 
 logger = get_logger('bot')
 
-BOTS = {'owo': owo}
-EXTENSIONS = {'quest': quest, 'topgg': topgg_runtime, 'command': command_runtime}
+BOTS = {'owo': owo, 'pokemeow': pokemeow, 'karuta': karuta}
+EXTENSIONS = {'quest': quest, 'topgg': topgg_runtime}
 
 _running = False
 _lock = threading.Lock()
@@ -22,14 +23,20 @@ class BotManager:
         self._start_time = None
 
     def boot(self):
-        for bot in BOTS.values():
-            bot.boot()
+        for name, bot in BOTS.items():
+            try:
+                bot.boot()
+            except Exception:
+                logger.exception(f'Failed to initialize {name}')
 
     @staticmethod
     def reload():
-        for bot in BOTS.values():
+        for name, bot in BOTS.items():
             if hasattr(bot, 'reload'):
-                bot.reload()
+                try:
+                    bot.reload()
+                except Exception:
+                    logger.exception(f'Failed to reload {name}')
 
     def start(self):
         global _running
@@ -38,10 +45,16 @@ class BotManager:
                 return
             BotManager.reload()
             topgg.clear_stop()
-            for bot in BOTS.values():
-                bot.start_macro()
-            for ext in EXTENSIONS.values():
-                ext.start()
+            for name, bot in BOTS.items():
+                try:
+                    bot.start_macro()
+                except Exception:
+                    logger.exception(f'Failed to start {name}')
+            for name, ext in EXTENSIONS.items():
+                try:
+                    ext.start()
+                except Exception:
+                    logger.exception(f'Failed to start {name}')
             _running = True
             self._start_time = time.time()
         logger.info('Started')
@@ -51,10 +64,16 @@ class BotManager:
         with _lock:
             if not _running:
                 return
-            for bot in BOTS.values():
-                bot.stop_macro()
-            for ext in EXTENSIONS.values():
-                ext.stop()
+            for name, bot in BOTS.items():
+                try:
+                    bot.stop_macro()
+                except Exception:
+                    logger.exception(f'Failed to stop {name}')
+            for name, ext in EXTENSIONS.items():
+                try:
+                    ext.stop()
+                except Exception:
+                    logger.exception(f'Failed to stop {name}')
             topgg.stop()
             _running = False
             self._start_time = None

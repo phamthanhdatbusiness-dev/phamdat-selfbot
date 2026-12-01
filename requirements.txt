@@ -9,4 +9,6 @@ requests
 brotli
 Pillow
 numpy
+easyocr
+tensorflow
 DrissionPage

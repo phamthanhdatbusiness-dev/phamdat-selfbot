@@ -1,0 +1,21 @@
+KARUTA_DEFAULT_CONFIG = {
+    'prefix': 'k!',
+    'guild_id': 0,
+    'spam_channel_id': 0,
+    'drop_channel_id': 0,
+    'spam': {'cooldown': {'min': 8, 'max': 16}},
+    'drop': {'cooldown': 1800},
+    'filter': {
+        'names': [],
+        'series': [],
+        'max_print': 0,
+        'ultra_low_print_threshold': 100,
+        'print_weight': 0.5,
+        'wishes_weight': 0.5,
+        'unknown_wishes_score': 0,
+        'min_score': 0,
+        'companion_bot_id': 1380936713639166082,
+        'companion_emojis': [f'no_{number}' for number in range(1, 10)],
+        'grab_unknown': False,
+    },
+}

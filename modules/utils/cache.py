@@ -94,4 +94,7 @@ def get_wrong_answers(bot, user_id):
 
 def find_by_id(captcha_id):
     with _lock:
-        return _load().get('captchas', {}).get(captcha_id)
+        for captcha in _load().get('captchas', {}).values():
+            if captcha.get('id') == captcha_id:
+                return captcha
+        return None

@@ -20,15 +20,13 @@ class Boss:
         if not message.components:
             return
 
-        children = getattr(message.components[0], 'children', None)
-        if not children:
+        if 'A Guild Boss Appeared!' not in Component.text(message):
             return
-
-        if 'A Guild Boss Appeared!' not in Component.text(children[0]):
-            return
-
-        fight = getattr(children[-1], 'accessory', None)
-        if fight is None or getattr(fight, 'disabled', False):
+        fight = next((
+            button for button in Component.buttons(message)
+            if getattr(button, 'label', '').lower() == 'fight' and not getattr(button, 'disabled', False)
+        ), None)
+        if fight is None:
             return
 
         channel = message.channel

@@ -19,7 +19,7 @@ interaction = None
 
 
 def status():
-    accounts = read_json('data/owo.json', {}) or {}
+    accounts = read_json('data/bots/owo.json', {}) or {}
     return {
         'running': any(c.macro_enabled for c in clients),
         'accounts': len(clients),
@@ -62,7 +62,15 @@ async def start_accounts():
 
 
 def load_accounts():
-    raw_accounts = read_json('data/owo.json', {}) or {}
+    raw_accounts = read_json('data/bots/owo.json', {}) or {}
+    for config in raw_accounts.values():
+        if not isinstance(config, dict):
+            continue
+        if 'channels_id' in config and 'channel' not in config:
+            config['channel'] = {
+                'ids': config.pop('channels_id'),
+                'cooldown': config.pop('changing_channel', {}).get('after_elapsed_time', {'min': 300, 'max': 600}),
+            }
     return {
         token_text: deep_merge(OWO_DEFAULT_CONFIG, config)
         for token_text, config in raw_accounts.items()

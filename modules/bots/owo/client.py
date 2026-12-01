@@ -77,7 +77,6 @@ class OWOClient(discord.Client):
         self.no_gem_since = 0
         self.special_pet_available = True
         self.inventory_str = 'gem1 gem3 gem4 star'
-        self.last_owo_message_time = time.time()
 
         self.task_manager = None
         self.logger = None
@@ -120,19 +119,13 @@ class OWOClient(discord.Client):
         if not self.owo_bot:
             return
 
-        if message.author.id == self.owo_bot.id:
-            self.last_owo_message_time = time.time()
-
         await Captcha.detect(self, message)
         Problem.check(self, message)
 
         if not self.can_run():
             return
 
-        changing_channel = self.config['changing_channel']
-        if changing_channel['when_mentioned']:
-            await Channel.change_when_mentioned(self, message)
-        if changing_channel['when_challenge'] or self.quest_flags.get('battle_friend'):
+        if self.quest_flags.get('battle_friend'):
             await Channel.accept_challenge(self, message)
 
         if self.config['quest']:

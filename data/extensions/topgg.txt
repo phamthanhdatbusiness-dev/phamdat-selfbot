@@ -1,0 +1,2 @@
+# 1 token + 1 bot id per line
+# DISCORD_TOKEN_HERE 408785106942164992

@@ -135,29 +135,11 @@ class Gem:
             )
             client.inventory_str = message.content
             inv = [int(item) for item in re.findall(r'`(.*?)`', message.content) if item.isnumeric()]
-            await Gem._open_items(client, inv)
             return inv
         except asyncio.TimeoutError:
             client.logger.warning("Couldn't get inventory")
             return []
 
-    @staticmethod
-    async def _open_items(client, inv):
-        if not client.can_run() or not client.current_channel:
-            return
-        opening = client.config['gem']['openning']
-        if opening['box'] and 50 in inv and client.can_run():
-            await client.current_channel.send(f'{client.prefix}lb all')
-            client.logger.info(f'Sent {client.prefix}lb all')
-            await asyncio.sleep(2)
-        if opening['crate'] and 100 in inv and client.can_run():
-            await client.current_channel.send(f'{client.prefix}wc all')
-            client.logger.info(f'Sent {client.prefix}wc all')
-            await asyncio.sleep(2)
-        if opening['flootbox'] and 49 in inv and client.can_run():
-            await client.current_channel.send(f'{client.prefix}lb f')
-            client.logger.info(f'Sent {client.prefix}lb f')
-        await asyncio.sleep(2)
 
     @staticmethod
     def glitch_available(client):

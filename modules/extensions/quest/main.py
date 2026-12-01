@@ -693,9 +693,9 @@ def run_account(token, build_number):
 
 def main():
     global running
-    tokens = read_lines('data/quest.txt')
+    tokens = read_lines('data/extensions/quest.txt')
     if not tokens:
-        logger.warning('No quest tokens found in data/quest.txt')
+        logger.warning('No quest tokens found in data/extensions/quest.txt')
         running = False
         return
     logger.info(f'Loaded {len(tokens)} token(s)')

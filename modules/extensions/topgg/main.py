@@ -15,7 +15,7 @@ POLL_INTERVAL = 3600
 def read_accounts():
     accounts = []
     try:
-        with open('data/topgg.txt', encoding='utf-8') as f:
+        with open('data/extensions/topgg.txt', encoding='utf-8') as f:
             for line in f:
                 line = line.strip()
                 if not line or line.lstrip().startswith('#'):
@@ -24,7 +24,7 @@ def read_accounts():
                 if len(parts) >= 2:
                     accounts.append((parts[0], parts[1]))
     except FileNotFoundError:
-        logger.warning('Top.gg data file not found: data/topgg.txt')
+        logger.warning('Top.gg data file not found: data/extensions/topgg.txt')
     return accounts
 
 

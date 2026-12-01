@@ -1,0 +1,42 @@
+POKEMEOW_DEFAULT_CONFIG = {
+    'prefix': ';',
+    'channel': {
+        'ids': [],
+        'cooldown': {'min': 300, 'max': 600},
+    },
+    'captcha': {'solve': True, 'attempt': 4},
+    'vote': True,
+    'daily': True,
+    'catchbot': True,
+    'hunt': {
+        'enabled': True,
+        'cooldown': {'min': 20, 'max': 25},
+    },
+    'fish': {
+        'enabled': True,
+        'cooldown': {'min': 20, 'max': 25},
+    },
+    'pokemon': {},
+    'rarity': {
+        'common': 'pb',
+        'uncommon': 'gb',
+        'rare': 'ub',
+        'super rare': 'ub',
+        'legendary': 'db',
+        'mythical': 'mb',
+        'shiny': 'mb',
+        'golden': 'mb',
+        'shiny event': 'mb',
+        'shiny full-odds': 'prb',
+        'event': 'mb',
+        'unknown': 'ub',
+    },
+    'buy': {
+        'pb': 50,
+        'gb': 25,
+        'ub': 5,
+        'prb': 1,
+        'mb': 1,
+        'db': 0,
+    },
+}

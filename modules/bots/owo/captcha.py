@@ -1,16 +1,13 @@
 import asyncio
 import io
 import re
-import random
-import time
 
 import aiohttp
 from PIL import Image
 
 from modules.utils import cache, ws
+from modules.utils import captcha as captcha_store
 from modules.utils.logger import get_logger
-from modules.utils.webhook import DiscordWebhook
-from modules.utils.data_store import read_json
 from modules.bots.owo.oauth import CaptchaSolver
 
 logger = get_logger('owo_captcha')
@@ -30,51 +27,8 @@ class Captcha:
             return 0
 
     @staticmethod
-    async def send_captcha(client, captcha_type, message_url, data, expires_in=600):
-        user = client.user
-        avatar_url = str(user.avatar.url) if user.avatar else f'https://cdn.discordapp.com/embed/avatars/{random.randint(0, 5)}.png'
-        created_at_ts = time.time()
-        created_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(created_at_ts))
-        expires_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(created_at_ts + expires_in))
-
-        payload = {
-            'id': f'{client.bot_name}_{user.id}',
-            'user_id': str(user.id),
-            'display_name': user.display_name,
-            'username': str(user.name),
-            'avatar_url': avatar_url,
-            'bot': client.bot_name,
-            'type': captcha_type,
-            'status': 'pending',
-            'answer': None,
-            'data': data,
-            'message_url': message_url,
-            'created_at': created_at,
-            'expires_at': expires_at,
-            'wrong_answers': [],
-        }
-
-        cache.add(client.bot_name, user.id, payload)
-        ws.emit('captcha_new', payload)
-        ws.emit('captcha_count', {'count': cache.count()})
-        ws.emit('notification', {
-            'title': f'Captcha [{client.bot_name}] - {user.display_name}',
-            'body': f'{captcha_type} captcha detected!',
-            'tag': f'captcha-{user.id}',
-        })
-        client.logger.info(f'Captcha sent to web ({captcha_type}) for {user.name}')
-
-        settings = read_json('data/settings.json', {}) or {}
-        if 'discord_webhook' in settings:
-            webhook = settings['discord_webhook']
-            await DiscordWebhook.send(
-                webhook_url=webhook.get('url', ''),
-                user_name=user.display_name,
-                user_avatar=avatar_url,
-                content=webhook.get('content', '@everyone @here'),
-                title='CAPTCHA DETECTED',
-                description=message_url,
-            )
+    async def send_captcha(client, captcha_type, message, data, expires_in=600):
+        await captcha_store.publish(client, captcha_type, message, data, expires_in, message.jump_url)
 
     @staticmethod
     async def detect(client, message):
@@ -140,7 +94,7 @@ class Captcha:
         length = clean[idx - 1] if idx > 0 else '?'
 
         await Captcha.send_captcha(
-            client, 'image', message.jump_url,
+            client, 'image', message,
             {'render_type': 'image_input', 'image_url': image_url, 'length': length},
         )
 
@@ -148,7 +102,7 @@ class Captcha:
     async def handle_hcaptcha(client, message):
         client.logger.warning('hCaptcha detected')
         await Captcha.send_captcha(
-            client, 'hcaptcha', message.jump_url,
+            client, 'hcaptcha', message,
             {'render_type': 'widget', 'widget_provider': 'hcaptcha', 'sitekey': 'a6a1d5ce-612d-472d-8e37-7601408fbc09'},
         )
 
@@ -157,9 +111,7 @@ class Captcha:
         client.captcha_pending = False
         client._current_captcha_id = None
         client._current_answer = ''
-        cache.remove(client.bot_name, client.user.id)
-        ws.emit('captcha_update', {'id': f'{client.bot_name}_{client.user.id}', 'bot': client.bot_name, 'action': 'solved'})
-        ws.emit('captcha_count', {'count': cache.count()})
+        captcha_store.clear(client)
         client.logger.info('Captcha solved, resuming')
 
     @staticmethod

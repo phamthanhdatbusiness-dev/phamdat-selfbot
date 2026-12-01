@@ -13,6 +13,14 @@
     border-right: 1px solid var(--border); padding: 8px;
     overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
 }
+.file-path {
+    display: flex; align-items: center; gap: 4px; min-height: 28px;
+    padding: 0 6px 6px; border-bottom: 1px solid var(--border);
+    color: var(--text-muted); font-size: 11px; flex-wrap: wrap;
+}
+.path-link { color: var(--text-secondary); cursor: pointer; }
+.path-link:hover { color: var(--accent); }
+.file-type { color: var(--text-muted); margin-left: auto; }
 .file-item {
     padding: 8px 12px; border-radius: var(--radius-sm);
     font-size: 12px; color: var(--text-secondary);
@@ -93,7 +101,10 @@
 
 {% block content %}
 <div class="data-layout">
-    <div class="file-list" id="fileList"></div>
+    <div class="file-list">
+        <div class="file-path" id="filePath"></div>
+        <div id="fileList"></div>
+    </div>
     <div class="editor-wrap" id="editorWrap">
         <div class="editor-empty" id="editorEmpty">Select a file</div>
 
@@ -128,12 +139,14 @@
 
 {% block extra_js %}
 <script>
-    let files = [];
+    let tree = [];
+    let currentFolder = '';
     let currentFile = null;
     let originalContent = '';
     let isModified = false;
 
     const fileList = document.getElementById('fileList');
+    const filePath = document.getElementById('filePath');
     const editorEmpty = document.getElementById('editorEmpty');
     const editorToolbar = document.getElementById('editorToolbar');
     const editorContainer = document.getElementById('editorContainer');
@@ -143,27 +156,72 @@
     const viewBtn = document.getElementById('viewBtn');
     const cancelBtn = document.getElementById('cancelBtn');
     const saveBtn = document.getElementById('saveBtn');
-    async function loadFiles() {
-        files = await api('/api/data/files');
+    async function loadTree() {
+        tree = await api('/api/data/tree');
         renderFileList();
+    }
+
+    function folderItems(path) {
+        if (!path) return tree;
+        let items = tree;
+        for (const part of path.split('/')) {
+            const folder = items.find(item => item.type === 'directory' && item.name === part);
+            if (!folder) return [];
+            items = folder.children || [];
+        }
+        return items;
+    }
+
+    function fileIcon(type) {
+        if (type === 'directory') {
+            return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
+        }
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v4h4"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>';
+    }
+
+    function renderPath() {
+        filePath.innerHTML = '';
+        const parts = currentFolder ? currentFolder.split('/') : [];
+        const root = document.createElement('span');
+        root.className = 'path-link';
+        root.textContent = 'data';
+        root.onclick = () => openFolder('');
+        filePath.appendChild(root);
+        parts.forEach((part, index) => {
+            const separator = document.createElement('span');
+            separator.textContent = '/';
+            filePath.appendChild(separator);
+            const link = document.createElement('span');
+            link.className = 'path-link';
+            link.textContent = part;
+            link.onclick = () => openFolder(parts.slice(0, index + 1).join('/'));
+            filePath.appendChild(link);
+        });
     }
 
     function renderFileList() {
         fileList.innerHTML = '';
-        files.forEach(f => {
+        renderPath();
+        if (currentFolder) {
+            const up = document.createElement('div');
+            up.className = 'file-item';
+            up.innerHTML = fileIcon('directory') + '..';
+            up.onclick = () => openFolder(currentFolder.split('/').slice(0, -1).join('/'));
+            fileList.appendChild(up);
+        }
+        folderItems(currentFolder).forEach(itemData => {
             const item = document.createElement('div');
-            item.className = 'file-item' + (f === currentFile ? ' active' : '');
-            item.dataset.file = f;
-
-            const ext = f.split('.').pop();
-            const icon = ext === 'json'
-                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v4h4"/><path d="M9 13h3"/><path d="M9 17h2"/></svg>'
-                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v4h4"/><path d="M9 11h6"/><path d="M9 15h4"/></svg>';
-
-            item.innerHTML = icon + f;
-            item.onclick = () => openFile(f);
+            item.className = 'file-item' + (itemData.path === currentFile ? ' active' : '');
+            item.dataset.file = itemData.path;
+            item.innerHTML = fileIcon(itemData.type) + `<span>${escapeHtml(itemData.name)}</span>` + `<span class="file-type">${itemData.type === 'directory' ? 'folder' : ''}</span>`;
+            item.onclick = () => itemData.type === 'directory' ? openFolder(itemData.path) : openFile(itemData.path);
             fileList.appendChild(item);
         });
+    }
+
+    function openFolder(path) {
+        currentFolder = path;
+        renderFileList();
     }
     async function openFile(filename) {
         if (currentFile && isModified) {
@@ -332,6 +390,6 @@
         }
     });
 
-    loadFiles();
+    loadTree();
 </script>
 {% endblock %}

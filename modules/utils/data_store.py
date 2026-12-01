@@ -1,9 +1,11 @@
 import json
 import os
 import tempfile
-import aiohttp
-
 from copy import deepcopy
+from pathlib import Path
+
+
+DATA_DIR = Path('data')
 
 
 def read_text(path, default=''):
@@ -20,6 +22,30 @@ def write_text(path, content):
         os.makedirs(folder, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         f.write(content)
+
+
+def data_path(relative):
+    path = (DATA_DIR / relative).resolve()
+    root = DATA_DIR.resolve()
+    if path != root and root not in path.parents:
+        raise ValueError('Invalid data path')
+    return path
+
+
+def data_tree(folder=DATA_DIR):
+    folder = Path(folder)
+    items = []
+    for path in sorted(folder.iterdir(), key=lambda item: (item.is_file(), item.name.lower())):
+        if path.name.startswith('.') or path.name == '__pycache__':
+            continue
+        item = {'name': path.name, 'path': path.relative_to(DATA_DIR).as_posix()}
+        if path.is_dir():
+            item['type'] = 'directory'
+            item['children'] = data_tree(path)
+        else:
+            item['type'] = 'file'
+        items.append(item)
+    return items
 
 
 def read_lines(path):

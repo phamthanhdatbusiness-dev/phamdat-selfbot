@@ -1,5 +1,5 @@
 def _children(node):
-    for attr in ('children', 'components'):
+    for attr in ('children', 'components', 'media'):
         for child in getattr(node, attr, None) or ():
             yield child
     accessory = getattr(node, 'accessory', None)
@@ -13,8 +13,8 @@ def _children(node):
 class Component:
     @staticmethod
     def walk(node):
+        yield node
         for child in _children(node):
-            yield child
             yield from Component.walk(child)
 
     @staticmethod

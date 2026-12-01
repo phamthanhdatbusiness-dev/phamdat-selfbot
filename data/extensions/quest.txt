@@ -1,0 +1,2 @@
+# 1 token per line
+# DISCORD_TOKEN_HERE

@@ -1,21 +1,34 @@
-import os
 import json
-import socket
-
 import flask
 from flask_socketio import SocketIO
 
 from modules.utils.logger import get_ws_handler, get_logger
-from modules.utils.data_store import read_text, write_text, validate_json_text
+from modules.utils.data_store import (
+    data_path,
+    data_tree,
+    read_text,
+    validate_json_text,
+    write_text,
+)
 from modules.utils import cache, ws
 
 logger = get_logger('app')
 
 app = flask.Flask(__name__)
-app.config['SECRET_KEY'] = 'Phamdat Selfbot'
-socketio = SocketIO(app, cors_allowed_origins='*', async_mode='threading')
+LOCAL_UI_ORIGINS = {'http://127.0.0.1:2010', 'http://localhost:2010'}
+socketio = SocketIO(app, cors_allowed_origins=sorted(LOCAL_UI_ORIGINS), async_mode='threading')
 
 bot_manager = None
+
+
+@app.before_request
+def restrict_cross_origin_writes():
+    if flask.request.method not in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+        return None
+    origin = flask.request.headers.get('Origin')
+    if origin and origin not in LOCAL_UI_ORIGINS:
+        return flask.jsonify({'ok': False, 'error': 'Origin not allowed'}), 403
+    return None
 
 
 def set_bot_manager(bm):
@@ -125,27 +138,23 @@ def api_captcha_delete():
     return flask.jsonify({'ok': True, 'status': 'deleted', 'removed': True})
 
 
-@app.route('/api/data/files')
-def api_data_files():
+@app.route('/api/data/tree')
+def api_data_tree():
     try:
-        files = sorted([
-            f for f in os.listdir('data')
-            if os.path.isfile(os.path.join('data', f))
-        ])
-        return flask.jsonify(files)
+        return flask.jsonify(data_tree())
     except Exception:
-        logger.exception('Failed to list files')
+        logger.exception('Failed to list data')
         return flask.jsonify([])
 
 
 @app.route('/api/data/read')
 def api_data_read():
     filename = flask.request.args.get('file', '')
-    if not filename or '..' in filename or '/' in filename or '\\' in filename:
-        return flask.jsonify({'ok': False, 'error': 'Invalid filename'}), 400
-
-    filepath = f'data/{filename}'
-    if not os.path.isfile(filepath):
+    try:
+        filepath = data_path(filename)
+    except ValueError:
+        return flask.jsonify({'ok': False, 'error': 'Invalid path'}), 400
+    if not filepath.is_file():
         return flask.jsonify({'ok': False, 'error': 'File not found'}), 404
 
     try:
@@ -164,16 +173,15 @@ def api_data_write():
 
     filename = payload.get('file', '')
     content = payload.get('content', '')
-
-    if not filename or '..' in filename or '/' in filename or '\\' in filename:
-        return flask.jsonify({'ok': False, 'error': 'Invalid filename'}), 400
-
-    filepath = f'data/{filename}'
-    if not os.path.isfile(filepath):
+    try:
+        filepath = data_path(filename)
+    except ValueError:
+        return flask.jsonify({'ok': False, 'error': 'Invalid path'}), 400
+    if not filepath.is_file():
         return flask.jsonify({'ok': False, 'error': 'File not found'}), 404
 
     try:
-        if filename.endswith('.json'):
+        if filepath.suffix == '.json':
             validate_json_text(content)
         write_text(filepath, content)
         logger.info(f'File saved: {filename}')
@@ -201,32 +209,7 @@ def handle_connect():
     ws.emit('captcha_count', {'count': cache.count()}, room=flask.request.sid)
 
 
-def _get_lan_ip():
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.connect(('8.8.8.8', 80))
-            return sock.getsockname()[0]
-    except Exception:
-        return None
-
-
 def run_server(host, port):
-    local_url = f'http://localhost:{port}'
-    loopback_url = f'http://127.0.0.1:{port}'
-    lan_ip = _get_lan_ip()
-    urls = [local_url]
-    if loopback_url not in urls:
-        urls.append(loopback_url)
-    if lan_ip:
-        urls.append(f'http://{lan_ip}:{port}')
-
     logger.info('Website server started')
-    logger.info(f'  Local:    {urls[0]} (this computer)')
-    if len(urls) > 1:
-        logger.info(f'  Loopback: {urls[1]} (this computer)')
-    if lan_ip:
-        logger.info(f'  Network:  {urls[-1]} (devices on the same network)')
-    else:
-        logger.info('  Network:  LAN address unavailable')
-    logger.info(f'  Binding:  {host}:{port} (0.0.0.0 means all network interfaces)')
+    logger.info(f'Open http://127.0.0.1:{port}')
     socketio.run(app, host=host, port=port, debug=False, use_reloader=False, allow_unsafe_werkzeug=True)
